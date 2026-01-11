@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>PhytoLabs - Admin Dashboard</title>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- STYLES --- */
+        :root { --primary: #06A3DA; --dark: #091E3E; }
+        body { background-color: #f8f9fa; font-family: 'Nunito', sans-serif; }
+        
+        /* Sidebar */
+        .sidebar { min-height: 100vh; background: var(--dark); box-shadow: 2px 0 5px rgba(0,0,0,0.1); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.7); font-family: 'Rubik', sans-serif; padding: 15px 20px; border-left: 4px solid transparent; transition: all 0.3s; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,0.05); border-left: 4px solid var(--primary); }
+        .sidebar .nav-link i { width: 25px; text-align: center; }
+
+        /* Widgets & Cards */
+        .card-stat { border: none; border-radius: 8px; transition: transform 0.3s ease; box-shadow: 0 0 15px rgba(0,0,0,0.05); }
+        .card-stat:hover { transform: translateY(-5px); }
+        .icon-box { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(6, 163, 218, 0.1); color: var(--primary); }
+        
+        .chart-container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 15px rgba(0,0,0,0.05); }
+        .table-responsive { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 0 15px rgba(0,0,0,0.05); }
+        .table thead th { border-top: none; color: var(--dark); font-weight: 600; }
+        
+        /* Badges */
+        .bg-Pending { background-color: #fff3cd; color: #856404; }
+        .bg-Shipped { background-color: #cff4fc; color: #055160; }
+        .bg-Delivered { background-color: #d1e7dd; color: #0f5132; }
+    </style>
+
+    <script>
+        if (!localStorage.getItem('phyto_token')) {
+            window.location.href = 'login.html';
+        }
+        function logout() {
+            localStorage.removeItem('phyto_token');
+            window.location.href = 'login.html';
+        }
+    </script>
+</head>
+
+<body>
+
+    <nav class="navbar navbar-expand-lg bg-white navbar-light shadow border-top border-5 border-primary sticky-top p-0">
+        <a href="admin.html" class="navbar-brand d-flex align-items-center px-4 px-lg-5">
+            <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoLabsAdmin</h2>
+        </a>
+        <div class="ms-auto p-4 p-lg-0">
+            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">
+                Logout <i class="fa fa-sign-out-alt ms-2"></i>
+            </button>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show" id="sidebarMenu">
+                <div class="position-sticky pt-4">
+                    <ul class="nav flex-column">
+                        <li class="nav-item mb-2"><a class="nav-link active" href="admin.html"><i class="fa fa-tachometer-alt me-2"></i> Dashboard</a></li>
+                        <li class="nav-item mb-2"><a class="nav-link" href="orders.html"><i class="fa fa-box-open me-2"></i> Orders</a></li>
+                        <li class="nav-item mb-2"><a class="nav-link" href="inventory.html"><i class="fa fa-leaf me-2"></i> Inventory</a></li>
+                        <li class="nav-item mb-2"><a class="nav-link" href="clients.html"><i class="fa fa-users me-2"></i> Clients</a></li>
+                        <li class="nav-item mb-2"><a class="nav-link" href="invoices.html"><i class="fa fa-file-invoice me-2"></i> Invoices</a></li>
+                    </ul>
+                </div>
+            </nav>
+
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+                
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2 text-dark">Dashboard Overview</h1>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="fetchOrders()">
+                        <i class="fa fa-sync-alt me-1"></i> Refresh Data
+                    </button>
+                </div>
+
+                <div class="row g-4 mb-4">
+                    <div class="col-xl-3 col-md-6">
+                        <div class="card card-stat bg-white h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-muted mb-1">Total Revenue</h6>
+                                        <h4 class="mb-0 fw-bold text-dark" id="totalRevenue">...</h4>
+                                        <small class="text-success"><i class="fa fa-arrow-up"></i> Live</small>
+                                    </div>
+                                    <div class="icon-box"><i class="fa fa-dollar-sign fa-lg"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6">
+                        <div class="card card-stat bg-white h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-muted mb-1">Total Orders</h6>
+                                        <h4 class="mb-0 fw-bold text-dark" id="totalOrdersCount">...</h4>
+                                    </div>
+                                    <div class="icon-box"><i class="fa fa-shopping-cart fa-lg"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6">
+                        <div class="card card-stat bg-white h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-muted mb-1">Pending</h6>
+                                        <h4 class="mb-0 fw-bold text-dark" id="pendingCount">...</h4>
+                                    </div>
+                                    <div class="icon-box text-warning bg-light"><i class="fa fa-clock fa-lg"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-xl-3 col-md-6">
+                        <div class="card card-stat bg-white h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-muted mb-1">Active Countries</h6>
+                                        <h4 class="mb-0 fw-bold text-dark" id="activeCountries">...</h4>
+                                    </div>
+                                    <div class="icon-box"><i class="fa fa-globe fa-lg"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-4 mb-4">
+                    <div class="col-lg-8">
+                        <div class="chart-container h-100">
+                            <h5 class="mb-4 text-dark">Revenue History (Current Year)</h5>
+                            
+                            <canvas id="exportChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="chart-container h-100">
+                            <h5 class="mb-4 text-dark">Order Status Mix</h5>
+                            
+                            <canvas id="productChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0 text-dark">Recent Export Orders</h5>
+                        <a href="orders.html" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <table class="table table-hover align-middle">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Client Name</th>
+                                <th>Destination</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderTableBody">
+                            <tr><td colspan="5" class="text-center py-4">Connecting to Database...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Global variables to hold chart instances so we can destroy/update them
+        let revenueChartInstance = null;
+        let statusChartInstance = null;
+
+        async function fetchOrders() {
+            try {
+                const response = await fetch('http://127.0.0.1:3000/api/orders');
+                const orders = await response.json();
+                
+                // --- 1. UPDATE KPI CARDS (GENUINE DATA) ---
+                
+                // Total Orders
+                document.getElementById('totalOrdersCount').innerText = orders.length;
+                
+                // Pending Count
+                const pending = orders.filter(o => o.status === 'Pending').length;
+                document.getElementById('pendingCount').innerText = pending;
+
+                // Total Revenue
+                const revenue = orders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+                document.getElementById('totalRevenue').innerText = '$' + revenue.toLocaleString();
+
+                // Active Countries (Count Unique Destinations)
+                // Use a Set to store unique values, then get size
+                const uniqueDestinations = new Set(orders.map(o => o.destination.trim().toUpperCase()));
+                document.getElementById('activeCountries').innerText = uniqueDestinations.size;
+
+
+                // --- 2. PREPARE DATA FOR CHARTS ---
+
+                // Data for Chart 1: Revenue by Month (Jan-Dec)
+                const monthlyRevenue = new Array(12).fill(0); // [0, 0, 0, ... 12 times]
+                orders.forEach(order => {
+                    if (order.date) {
+                        const d = new Date(order.date);
+                        const monthIndex = d.getMonth(); // 0 = Jan, 11 = Dec
+                        monthlyRevenue[monthIndex] += Number(order.amount);
+                    }
+                });
+
+                // Data for Chart 2: Status Counts
+                let statusCounts = { Pending: 0, Shipped: 0, Delivered: 0 };
+                orders.forEach(order => {
+                    const status = order.status || 'Pending';
+                    if (statusCounts[status] !== undefined) {
+                        statusCounts[status]++;
+                    } else {
+                        statusCounts[status] = 1;
+                    }
+                });
+
+
+                // --- 3. RENDER CHARTS ---
+                renderCharts(monthlyRevenue, statusCounts);
+
+
+                // --- 4. UPDATE TABLE ---
+                const tableBody = document.getElementById('orderTableBody');
+                tableBody.innerHTML = ''; 
+
+                if (orders.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="5" class="text-center">No orders found.</td></tr>';
+                    return;
+                }
+
+                // Show last 5 orders
+                const recentOrders = orders.slice().reverse().slice(0, 5);
+
+                recentOrders.forEach(order => {
+                    const status = order.status || 'Pending';
+                    const badgeClass = `bg-${status}`;
+
+                    const row = `
+                        <tr>
+                            <td class="fw-bold">#${order._id.slice(-6).toUpperCase()}</td>
+                            <td>${order.clientName}</td>
+                            <td>${order.destination}</td>
+                            <td>$${Number(order.amount).toLocaleString()}</td>
+                            <td><span class="badge ${badgeClass} rounded-pill">${status}</span></td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                document.getElementById('orderTableBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Server Offline (Check node server.js)</td></tr>';
+            }
+        }
+
+        function renderCharts(monthlyRevenue, statusCounts) {
+            // Destroy old charts if they exist (to prevent overlay issues)
+            if (revenueChartInstance) revenueChartInstance.destroy();
+            if (statusChartInstance) statusChartInstance.destroy();
+
+            // CHART 1: Monthly Revenue (Line Chart)
+            const ctx1 = document.getElementById('exportChart').getContext('2d');
+            revenueChartInstance = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    datasets: [{
+                        label: 'Revenue ($)',
+                        data: monthlyRevenue, // DYNAMIC DATA
+                        borderColor: '#06A3DA',
+                        backgroundColor: 'rgba(6, 163, 218, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+
+            // CHART 2: Status Mix (Doughnut)
+            // We use this because we don't have "Product Type" in the database yet
+            const ctx2 = document.getElementById('productChart').getContext('2d');
+            statusChartInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pending', 'Shipped', 'Delivered'],
+                    datasets: [{
+                        data: [statusCounts.Pending, statusCounts.Shipped, statusCounts.Delivered], // DYNAMIC DATA
+                        backgroundColor: ['#fff3cd', '#cff4fc', '#d1e7dd'], // Matching Badge Colors
+                        borderColor: ['#856404', '#055160', '#0f5132'],
+                        borderWidth: 1
+                    }]
+                }
+            });
+        }
+
+        // Run on load
+        document.addEventListener('DOMContentLoaded', fetchOrders);
+    </script>
+</body>
+</html>
