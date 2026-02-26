@@ -13,19 +13,14 @@
         :root { --primary: #06A3DA; --dark: #091E3E; }
         body { background-color: #f8f9fa; font-family: 'Nunito', sans-serif; }
         
-        /* Sidebar */
         .sidebar { min-height: 100vh; background: var(--dark); box-shadow: 2px 0 5px rgba(0,0,0,0.1); }
         .sidebar .nav-link { color: rgba(255,255,255,0.7); font-family: 'Rubik', sans-serif; padding: 15px 20px; border-left: 4px solid transparent; transition: all 0.3s; }
         .sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,0.05); border-left: 4px solid var(--primary); }
-        .sidebar .nav-link i { width: 25px; text-align: center; }
 
-        /* Badges */
-        .stock-high { background-color: #d1e7dd; color: #0f5132; }
-        .stock-low { background-color: #f8d7da; color: #842029; font-weight: bold; }
-        
-        /* Card */
-        .table-card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 0 15px rgba(0,0,0,0.05); border: none; }
-        .table thead th { border-top: none; color: var(--dark); font-weight: 600; }
+        /* Status Colors */
+        .status-In { background-color: #d1e7dd; color: #0f5132; }       /* Green */
+        .status-Low { background-color: #fff3cd; color: #856404; }      /* Yellow */
+        .status-Out { background-color: #f8d7da; color: #842029; }      /* Red */
     </style>
 
     <script>
@@ -40,12 +35,13 @@
             <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoAdmin</h2>
         </a>
         <div class="ms-auto p-4 p-lg-0">
-            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">Logout <i class="fa fa-sign-out-alt ms-2"></i></button>
+            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">Logout</button>
         </div>
     </nav>
 
     <div class="container-fluid">
         <div class="row">
+            
             <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show">
                 <div class="position-sticky pt-4">
                     <ul class="nav flex-column">
@@ -59,41 +55,170 @@
             </nav>
 
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+                
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <h2 class="text-dark fw-bold">Inventory Management</h2>
-                    <button class="btn btn-primary"><i class="fa fa-plus me-2"></i>Add Product</button>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                        <i class="fa fa-plus me-2"></i>Add Product
+                    </button>
                 </div>
 
-                <div class="card table-card">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th>Item Code</th>
-                                    <th>Product Name</th>
-                                    <th>Category</th>
-                                    <th>Stock Level</th>
-                                    <th>Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>#PHY-001</td><td class="fw-bold">Aloe Vera Extract</td><td>Herbal Extracts</td>
-                                    <td>1,200 kg</td><td><span class="badge stock-high rounded-pill">In Stock</span></td>
-                                    <td><button class="btn btn-sm btn-outline-dark rounded-circle"><i class="fa fa-pen"></i></button></td>
-                                </tr>
-                                <tr>
-                                    <td>#PHY-002</td><td class="fw-bold">Turmeric Oil</td><td>Essential Oils</td>
-                                    <td>45 kg</td><td><span class="badge stock-low rounded-pill">Low Stock</span></td>
-                                    <td><button class="btn btn-sm btn-outline-dark rounded-circle"><i class="fa fa-pen"></i></button></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="card p-3 border-0 shadow-sm">
+                    <table class="table table-hover align-middle">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Product Name</th>
+                                <th>Category</th>
+                                <th>Stock Level</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTableBody">
+                            <tr><td colspan="5" class="text-center">Loading Inventory...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
+
             </main>
         </div>
     </div>
+
+    <div class="modal fade" id="addProductModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addProductForm">
+                        <div class="mb-3">
+                            <label class="form-label">Product Name</label>
+                            <input type="text" id="prodName" class="form-control" placeholder="e.g. Aloe Vera Extract" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Category</label>
+                            <select id="prodCat" class="form-select">
+                                <option>Herbal Extract</option>
+                                <option>Essential Oil</option>
+                                <option>Raw Material</option>
+                                <option>Packaging</option>
+                            </select>
+                        </div>
+                        <div class="row">
+                            <div class="col-6 mb-3">
+                                <label class="form-label">Quantity</label>
+                                <input type="number" id="prodQty" class="form-control" placeholder="0" required>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <label class="form-label">Unit</label>
+                                <select id="prodUnit" class="form-select">
+                                    <option>kg</option>
+                                    <option>Liters</option>
+                                    <option>Bottles</option>
+                                    <option>Drums</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Status</label>
+                            <select id="prodStatus" class="form-select">
+                                <option value="In Stock">In Stock</option>
+                                <option value="Low Stock">Low Stock</option>
+                                <option value="Out of Stock">Out of Stock</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" onclick="addProduct()" class="btn btn-primary">Save Product</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // CHANGE THIS IF USING RENDER OR DIFFERENT IP
+        const API_URL = 'http://127.0.0.1:3000/api/inventory'; 
+        // OR: const API_URL = 'http://192.168.1.4:3000/api/inventory';
+
+        // --- 1. FETCH INVENTORY ---
+        async function fetchInventory() {
+            try {
+                const response = await fetch(API_URL);
+                const items = await response.json();
+                
+                const tableBody = document.getElementById('inventoryTableBody');
+                tableBody.innerHTML = '';
+
+                if(items.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="5" class="text-center">Inventory is empty. Add a product!</td></tr>';
+                    return;
+                }
+
+                items.forEach(item => {
+                    // Badge Logic
+                    let badgeClass = 'status-In';
+                    if (item.status === 'Low Stock') badgeClass = 'status-Low';
+                    if (item.status === 'Out of Stock') badgeClass = 'status-Out';
+
+                    const row = `
+                        <tr>
+                            <td class="fw-bold">${item.name}</td>
+                            <td>${item.category}</td>
+                            <td>${item.stock} ${item.unit}</td>
+                            <td><span class="badge ${badgeClass} rounded-pill p-2">${item.status}</span></td>
+                            <td>
+                                <button onclick="deleteProduct('${item._id}')" class="btn btn-sm btn-outline-danger">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+            } catch (error) {
+                console.error(error);
+                document.getElementById('inventoryTableBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Server Offline</td></tr>';
+            }
+        }
+
+        // --- 2. ADD PRODUCT ---
+        async function addProduct() {
+            const data = {
+                name: document.getElementById('prodName').value,
+                category: document.getElementById('prodCat').value,
+                stock: document.getElementById('prodQty').value,
+                unit: document.getElementById('prodUnit').value,
+                status: document.getElementById('prodStatus').value
+            };
+
+            await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            // Close Modal & Refresh
+            bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
+            document.getElementById('addProductForm').reset();
+            fetchInventory();
+        }
+
+        // --- 3. DELETE PRODUCT ---
+        async function deleteProduct(id) {
+            if(confirm("Are you sure you want to remove this item?")) {
+                await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                fetchInventory();
+            }
+        }
+
+        // Run on Load
+        document.addEventListener('DOMContentLoaded', fetchInventory);
+    </script>
 </body>
 </html>

@@ -487,3 +487,10 @@ h6,
         margin-bottom: -75px;
     }
 }
+.profile-photo {
+  width: 80px;       /* Matches the fa-2x size roughly */
+  height: 80px;      /* Keep width and height equal */
+  border-radius: 50%; /* Makes the photo circular */
+  object-fit: cover;  /* Prevents the image from stretching */
+  border: 2px solid white; /* Adds a clean border */
+}

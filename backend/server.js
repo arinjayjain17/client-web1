@@ -1,101 +1,106 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
-const bcrypt = require('bcryptjs'); // New: For encryption
-const jwt = require('jsonwebtoken'); // New: For tokens
+const bodyParser = require('body-parser');
 
 const app = express();
 const PORT = 3000;
-const SECRET_KEY = "phytolabs_super_secret_key"; // In production, hide this in .env
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(bodyParser.json());
 
-// 1. Database Connection
-mongoose.connect('mongodb://127.0.0.1:27017/globaltrade', {
-    serverSelectionTimeoutMS: 5000
-})
-.then(() => console.log("✅ Database Connected"))
-.catch(err => console.error("❌ DB Error:", err));
+// MongoDB Connection
+mongoose.connect('mongodb://127.0.0.1:27017/phytolabs')
+  .then(() => console.log('✅ Database Connected'))
+  .catch(err => console.error('❌ Database Error:', err));
 
-// ---------------- MODELS ----------------
+// --- SCHEMAS ---
 
-// Order Model
-const Order = mongoose.model('Order', new mongoose.Schema({
-    clientName: String,
-    destination: String,
-    status: String,
-    amount: Number,
-    date: { type: Date, default: Date.now }
-}));
-
-// User Model (New!)
-const userSchema = new mongoose.Schema({
-    username: { type: String, required: true, unique: true },
-    password: { type: String, required: true }
+// 1. CLIENT SCHEMA (New!)
+const clientSchema = new mongoose.Schema({
+    name: String,
+    company: String,
+    email: String,
+    region: String
 });
-const User = mongoose.model('User', userSchema);
+const Client = mongoose.model('Client', clientSchema);
 
-// ---------------- ROUTES ----------------
+// 2. ORDER SCHEMA (Updated with Currency)
+const orderSchema = new mongoose.Schema({
+    clientId: String, // Links to Client
+    clientName: String, // Saved for easy display
+    destination: String,
+    amount: Number,
+    currency: String, // e.g., 'USD', 'INR'
+    status: String,
+    date: { type: Date, default: Date.now },
+    product: String
+});
+const Order = mongoose.model('Order', orderSchema);
 
-// GET Orders
+// 3. PRODUCT SCHEMA
+const productSchema = new mongoose.Schema({
+    name: String,
+    category: String,
+    stock: Number,
+    unit: String,
+    status: String
+});
+const Product = mongoose.model('Product', productSchema);
+
+
+// --- ROUTES ---
+
+// LOGIN
+app.post('/api/login', (req, res) => {
+    const { username, password } = req.body;
+    if (username === 'admin' && password === 'admin123') res.json({ token: 'phyto_secret_key' });
+    else res.status(401).json({ error: 'Invalid Credentials' });
+});
+
+// CLIENT ROUTES
+app.get('/api/clients', async (req, res) => {
+    const clients = await Client.find();
+    res.json(clients);
+});
+app.post('/api/clients', async (req, res) => {
+    const newClient = new Client(req.body);
+    await newClient.save();
+    res.json(newClient);
+});
+
+// ORDER ROUTES
 app.get('/api/orders', async (req, res) => {
-    const orders = await Order.find().sort({ date: -1 });
+    const orders = await Order.find();
     res.json(orders);
 });
-
-// POST Order
 app.post('/api/orders', async (req, res) => {
-    try {
-        const newOrder = await new Order(req.body).save();
-        res.status(201).json(newOrder);
-    } catch (err) {
-        res.status(400).json({ message: err.message });
-    }
+    const newOrder = new Order(req.body);
+    await newOrder.save();
+    res.json(newOrder);
+});
+app.delete('/api/orders/:id', async (req, res) => {
+    await Order.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Deleted' });
 });
 
-// --- AUTHENTICATION ROUTES (New!) ---
-
-// 1. REGISTER (Run this ONCE to create your admin, then delete or hide this route)
-app.post('/api/register', async (req, res) => {
-    try {
-        const { username, password } = req.body;
-        // Encrypt the password
-        const hashedPassword = await bcrypt.hash(password, 10);
-        
-        const newUser = new User({ username, password: hashedPassword });
-        await newUser.save();
-        
-        res.json({ message: "Admin Created Successfully" });
-    } catch (err) {
-        res.status(500).json({ error: "Error creating user" });
-    }
+// INVENTORY ROUTES
+app.get('/api/inventory', async (req, res) => {
+    const items = await Product.find();
+    res.json(items);
 });
-
-// 2. LOGIN (The real check)
-app.post('/api/login', async (req, res) => {
-    try {
-        const { username, password } = req.body;
-        
-        // Find user in DB
-        const user = await User.findOne({ username });
-        if (!user) return res.status(400).json({ error: "User not found" });
-
-        // Check Password (compare plain text vs encrypted DB hash)
-        const isMatch = await bcrypt.compare(password, user.password);
-        if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
-
-        // Generate Token
-        const token = jwt.sign({ id: user._id }, SECRET_KEY, { expiresIn: '1h' });
-        
-        res.json({ token, message: "Login Successful" });
-    } catch (err) {
-        res.status(500).json({ error: "Server error" });
-    }
+app.post('/api/inventory', async (req, res) => {
+    const newItem = new Product(req.body);
+    await newItem.save();
+    res.json(newItem);
+});
+app.delete('/api/inventory/:id', async (req, res) => {
+    await Product.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Deleted' });
 });
 
 // Start Server
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://127.0.0.1:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on Port ${PORT}`);
 });

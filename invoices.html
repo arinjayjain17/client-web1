@@ -17,13 +17,16 @@
         :root { --primary: #06A3DA; --dark: #091E3E; }
         body { background-color: #f8f9fa; font-family: 'Nunito', sans-serif; }
         
+        /* Sidebar */
         .sidebar { min-height: 100vh; background: var(--dark); box-shadow: 2px 0 5px rgba(0,0,0,0.1); }
         .sidebar .nav-link { color: rgba(255,255,255,0.7); font-family: 'Rubik', sans-serif; padding: 15px 20px; border-left: 4px solid transparent; transition: all 0.3s; }
         .sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,0.05); border-left: 4px solid var(--primary); }
         
-        .table-card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 0 15px rgba(0,0,0,0.05); border: none; }
-        .pay-Paid { background-color: #d1e7dd; color: #0f5132; }
-        .pay-Unpaid { background-color: #f8d7da; color: #842029; }
+        /* Table & Badges */
+        .card-table { background: #fff; border-radius: 8px; border: none; box-shadow: 0 0 15px rgba(0,0,0,0.05); }
+        .bg-Pending { background-color: #fff3cd; color: #856404; }
+        .bg-Shipped { background-color: #cff4fc; color: #055160; }
+        .bg-Delivered { background-color: #d1e7dd; color: #0f5132; }
     </style>
 
     <script>
@@ -38,7 +41,7 @@
             <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoAdmin</h2>
         </a>
         <div class="ms-auto p-4 p-lg-0">
-            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">Logout <i class="fa fa-sign-out-alt ms-2"></i></button>
+            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">Logout</button>
         </div>
     </nav>
 
@@ -58,11 +61,13 @@
 
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
                 <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h2 class="text-dark fw-bold">Invoice Management</h2>
-                    <button class="btn btn-primary"><i class="fa fa-plus me-2"></i>New Invoice</button>
+                    <h2 class="text-dark fw-bold">Invoice Generation</h2>
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadOrders()">
+                        <i class="fa fa-sync-alt me-1"></i> Refresh List
+                    </button>
                 </div>
 
-                <div class="card table-card">
+                <div class="card card-table p-3">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle">
                             <thead class="bg-light">
@@ -70,36 +75,14 @@
                                     <th>Invoice #</th>
                                     <th>Client</th>
                                     <th>Date</th>
+                                    <th>Currency</th>
                                     <th>Amount</th>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <td class="fw-bold">INV-2025-001</td>
-                                    <td>Global Pharma Inc.</td>
-                                    <td>20 Dec 2025</td>
-                                    <td>$4,500.00</td>
-                                    <td><span class="badge pay-Paid rounded-pill">Paid</span></td>
-                                    <td>
-                                        <button onclick="prepareAndGenerate('INV-2025-001', 'Global Pharma Inc.', 4500)" class="btn btn-sm btn-outline-dark">
-                                            <i class="fa fa-file-pdf text-danger me-1"></i> PDF
-                                        </button>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">INV-2025-002</td>
-                                    <td>Herbal Roots Ltd.</td>
-                                    <td>22 Dec 2025</td>
-                                    <td>$1,200.00</td>
-                                    <td><span class="badge pay-Unpaid rounded-pill">Unpaid</span></td>
-                                    <td>
-                                        <button onclick="prepareAndGenerate('INV-2025-002', 'Herbal Roots Ltd.', 1200)" class="btn btn-sm btn-outline-dark">
-                                            <i class="fa fa-file-pdf text-danger me-1"></i> PDF
-                                        </button>
-                                    </td>
-                                </tr>
+                            <tbody id="invoiceTableBody">
+                                <tr><td colspan="7" class="text-center">Loading Orders...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -109,178 +92,172 @@
     </div>
 
     <script>
-        // --- 1. HELPERS TO CREATE DUMMY IMAGES (Since we don't have files) ---
-        function getLogoBase64() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 100; canvas.height = 100;
-            const ctx = canvas.getContext('2d');
-            // Draw a green leaf logo
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,100,100);
-            ctx.fillStyle = '#06A3DA'; ctx.font = 'bold 40px Arial'; ctx.fillText('MPL', 10, 60);
-            return canvas.toDataURL('image/png');
+        // CONFIGURATION: CHANGE IP IF NEEDED
+        // const API_URL = 'http://192.168.1.4:3000/api/orders';
+        const API_URL = 'http://127.0.0.1:3000/api/orders';
+
+        // Global variable to store orders
+        let globalOrders = [];
+
+        // Currency Symbols Map for Display
+        const CURRENCY_SYMBOLS = {
+            'USD': '$', 'INR': '₹', 'EUR': '€', 'GBP': '£', 
+            'JPY': '¥', 'AUD': 'A$', 'CAD': 'C$', 'AED': 'AED '
+        };
+
+        // --- 1. LOAD ORDERS AS INVOICE CANDIDATES ---
+        async function loadOrders() {
+            try {
+                const res = await fetch(API_URL);
+                globalOrders = await res.json();
+                
+                const tbody = document.getElementById('invoiceTableBody');
+                tbody.innerHTML = '';
+
+                if(globalOrders.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center">No orders found. Create one in Dashboard.</td></tr>';
+                    return;
+                }
+
+                // Reverse to show newest first
+                globalOrders.slice().reverse().forEach(order => {
+                    const date = order.date ? new Date(order.date).toLocaleDateString() : 'N/A';
+                    const curr = order.currency || 'USD';
+                    const symbol = CURRENCY_SYMBOLS[curr] || '$';
+                    const statusClass = `bg-${order.status || 'Pending'}`;
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="fw-bold">#INV-${order._id.slice(-6).toUpperCase()}</td>
+                            <td>${order.clientName}</td>
+                            <td>${date}</td>
+                            <td><span class="badge bg-secondary">${curr}</span></td>
+                            <td>${symbol} ${Number(order.amount).toLocaleString()}</td>
+                            <td><span class="badge ${statusClass} rounded-pill">${order.status}</span></td>
+                            <td>
+                                <button onclick="generatePDF('${order._id}')" class="btn btn-sm btn-danger text-white">
+                                    <i class="fa fa-file-pdf me-1"></i> Download
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+            } catch (e) {
+                console.error(e);
+                document.getElementById('invoiceTableBody').innerHTML = '<tr><td colspan="7" class="text-center text-danger">Server Offline</td></tr>';
+            }
         }
 
-        function getSignatureBase64() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 200; canvas.height = 50;
-            const ctx = canvas.getContext('2d');
-            ctx.font = 'italic 20px Georgia'; ctx.fillStyle = '#000';
-            ctx.fillText('Arinjay Jain', 10, 30); // Signature text
-            return canvas.toDataURL('image/png');
-        }
+        // --- 2. GENERATE PDF ---
+        function generatePDF(orderId) {
+            // Find the specific order data
+            const order = globalOrders.find(o => o._id === orderId);
+            if (!order) return alert("Order data not found.");
 
-        // --- 2. PREPARE DATA FROM TABLE CLICK ---
-        function prepareAndGenerate(invId, client, total) {
-            // In a real app, you would fetch details from DB using invId.
-            // For now, we mock the line items to match the total.
-            
-            const invoiceData = {
-                type: "TAX INVOICE",
-                invoiceNo: invId,
-                date: new Date().toLocaleDateString('en-IN'),
-                seller: {
-                    name: "MishAri PhytoLabs",
-                    address: "MishAri PhytoLabs,Alwar, Jaipur, Rajasthan",
-                    gstin: "XXXXXXXXX27A1Z5",
-                    email: "accounts@mishariphyto.com",
-                    phone: "+91 XXXXXXXXXX"
-                },
-                buyer: {
-                    name: client,
-                    address: "Mumbai, Maharashtra",
-                    gstin: "27ABCDE5678Z1A"
-                },
-                items: [
-                    // Mocking items to roughly match the total for demo
-                    { name: "Phyto Extract Batch A", hsn: "1302", qty: 1, rate: total * 0.6 },
-                    { name: "Processing Fees", hsn: "9988", qty: 1, rate: total * 0.4 }
-                ],
-                tax: { cgst: 9, sgst: 9 }, // 18% GST Logic
-                upi: "mishari@upi"
-            };
-
-            const logo = getLogoBase64();
-            const sign = getSignatureBase64();
-
-            generateGSTPDF(invoiceData, logo, sign);
-        }
-
-        // --- 3. YOUR ADVANCED PDF GENERATION FUNCTION ---
-        function generateGSTPDF(data, logoBase64, signBase64) {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF();
-
-            /* ================= LETTERHEAD ================= */
-            doc.addImage(logoBase64, "PNG", 14, 10, 20, 20); // Logo
-            doc.setFontSize(18);
-            doc.setTextColor(6, 163, 218);
-            doc.text(data.seller.name, 40, 18);
             
-            doc.setFontSize(10);
-            doc.setTextColor(0);
-            doc.text(data.seller.address, 40, 24);
-            doc.text(`GSTIN: ${data.seller.gstin}`, 40, 29);
-            doc.text(`Email: ${data.seller.email}`, 40, 34);
+            // --- CURRENCY LOGIC ---
+            // Standard PDF fonts don't support ₹ symbol well, so we use 'Rs.' for India, symbols for others.
+            const curCode = order.currency || 'USD';
+            let printSymbol = CURRENCY_SYMBOLS[curCode];
+            if(curCode === 'INR') printSymbol = 'Rs. '; // Safe fallback for PDF
+
+            const amtFormatted = `${printSymbol} ${Number(order.amount).toLocaleString()}`;
+
+            // --- HEADER ---
+            // Helper to draw a logo placeholder
+            const getLogo = () => { 
+                const c=document.createElement('canvas');c.width=100;c.height=100;
+                const x=c.getContext('2d');x.fillStyle='#06A3DA';x.fillRect(0,0,100,100);
+                x.fillStyle='#fff';x.font='bold 40px Arial';x.fillText('MPL',10,65);
+                return c.toDataURL('image/png'); 
+            }
+
+            doc.addImage(getLogo(), 'PNG', 14, 10, 20, 20);
+            
+            doc.setFontSize(18); doc.setTextColor(6, 163, 218); 
+            doc.text("MishAri PhytoLabs", 40, 18);
+            
+            doc.setFontSize(10); doc.setTextColor(0);
+            doc.text("Rundh Bhakhera, Rajasthan, India", 40, 24);
+            doc.text("GSTIN: 08ABCDE1234F1Z5 | Email: accounts@mishariphyto.com", 40, 29);
             
             doc.setDrawColor(200);
-            doc.line(14, 40, 196, 40);
+            doc.line(14, 35, 196, 35);
 
-            /* ================= TITLE ================= */
-            doc.setFontSize(14);
-            doc.setTextColor(0);
-            doc.text(data.type, 150, 18);
-            doc.setFontSize(10);
-            doc.text(`Invoice No: ${data.invoiceNo}`, 150, 26);
-            doc.text(`Date: ${data.date}`, 150, 32);
+            // --- INVOICE META ---
+            doc.setFontSize(14); doc.text("TAX INVOICE", 150, 18);
+            doc.setFontSize(10); 
+            doc.text(`Invoice No: INV-${order._id.slice(-6).toUpperCase()}`, 150, 25);
+            doc.text(`Date: ${new Date().toLocaleDateString()}`, 150, 30);
 
-            /* ================= BUYER ================= */
-            doc.setFontSize(11);
-            doc.text("Bill To:", 14, 50);
+            // --- BILL TO ---
+            doc.text("Bill To:", 14, 45);
             doc.setFont("helvetica", "bold");
-            doc.text(data.buyer.name, 14, 56);
+            doc.text(order.clientName || "Valued Client", 14, 50);
             doc.setFont("helvetica", "normal");
-            doc.text(data.buyer.address, 14, 62);
-            doc.text(`GSTIN: ${data.buyer.gstin}`, 14, 68);
+            doc.text(`Destination: ${order.destination}`, 14, 55);
 
-            /* ================= ITEMS TABLE ================= */
-            const tableData = data.items.map(item => {
-                const amount = item.qty * item.rate;
-                return [item.name, item.hsn, item.qty, `Rs. ${item.rate}`, `Rs. ${amount.toFixed(2)}`];
-            });
-
+            // --- TABLE ---
             doc.autoTable({
-                startY: 75,
-                head: [['Item', 'HSN', 'Qty', 'Rate', 'Amount']],
-                body: tableData,
+                startY: 65,
+                head: [['Item Description', 'HSN/SAC', 'Qty', `Price (${curCode})`, 'Tax', 'Total']],
+                body: [
+                    [
+                        order.product || 'Herbal Extract / Commodity', 
+                        '1302', 
+                        '1', 
+                        amtFormatted, 
+                        '0%', 
+                        amtFormatted
+                    ]
+                ],
                 theme: 'grid',
                 headStyles: { fillColor: [6, 163, 218] }
             });
 
-            /* ================= CALCULATIONS ================= */
-            // Calculate base total from items
-            const subTotal = data.items.reduce((sum, i) => sum + i.qty * i.rate, 0);
-            const cgstAmt = (subTotal * data.tax.cgst) / 100;
-            const sgstAmt = (subTotal * data.tax.sgst) / 100;
-            const grandTotal = subTotal + cgstAmt + sgstAmt;
-
+            // --- TOTALS ---
             let y = doc.lastAutoTable.finalY + 10;
+            doc.setFontSize(12); doc.setFont("helvetica", "bold");
+            doc.text(`Grand Total: ${amtFormatted}`, 140, y);
 
-            /* ================= TAX SUMMARY ================= */
-            doc.setFontSize(10);
-            doc.text(`Sub Total:`, 140, y);
-            doc.text(`Rs. ${subTotal.toFixed(2)}`, 190, y, { align: 'right' });
-            
-            y += 6;
-            doc.text(`CGST (${data.tax.cgst}%):`, 140, y);
-            doc.text(`Rs. ${cgstAmt.toFixed(2)}`, 190, y, { align: 'right' });
-            
-            y += 6;
-            doc.text(`SGST (${data.tax.sgst}%):`, 140, y);
-            doc.text(`Rs. ${sgstAmt.toFixed(2)}`, 190, y, { align: 'right' });
-            
-            y += 8;
-            doc.setFontSize(12);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(6, 163, 218);
-            doc.text(`Grand Total:`, 140, y);
-            doc.text(`Rs. ${grandTotal.toFixed(2)}`, 190, y, { align: 'right' });
-
-            /* ================= QR CODE (Dynamic) ================= */
-            // 1. Create a hidden element to generate QR
-            const qrContainer = document.createElement("div");
-            
-            // 2. Generate QR
-            new QRCode(qrContainer, {
-                text: `upi://pay?pa=${data.upi}&pn=${data.seller.name}&am=${grandTotal}&tn=Invoice ${data.invoiceNo}`,
-                width: 100,
-                height: 100
-            });
-
-            // 3. Get the Base64 image from the generated canvas/img
-            // Wait slightly for QR generation or grab canvas directly
-            const qrCanvas = qrContainer.querySelector('canvas');
-            if(qrCanvas) {
-                const qrImg = qrCanvas.toDataURL("image/png");
-                doc.addImage(qrImg, "PNG", 14, doc.lastAutoTable.finalY + 10, 30, 30);
-                doc.setFontSize(9);
-                doc.setTextColor(100);
-                doc.setFont("helvetica", "normal");
-                doc.text("Scan to Pay via UPI", 14, doc.lastAutoTable.finalY + 45);
+            // --- SIGNATURE ---
+            // Helper to draw signature
+            const getSign = () => { 
+                const c=document.createElement('canvas');c.width=200;c.height=50;
+                const x=c.getContext('2d');x.font='italic 20px Georgia';x.fillText('Arinjay Jain',10,30);
+                return c.toDataURL('image/png'); 
             }
+            doc.addImage(getSign(), 'PNG', 140, y + 10, 40, 15);
+            doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            doc.text("Authorized Signatory", 140, y + 30);
 
-            /* ================= SIGNATURE ================= */
-            doc.addImage(signBase64, "PNG", 140, y + 15, 40, 15);
-            doc.setFontSize(10);
-            doc.setTextColor(0);
-            doc.text("Authorized Signatory", 140, y + 35);
-
-            /* ================= FOOTER ================= */
-            doc.setFontSize(8);
-            doc.setTextColor(150);
-            doc.text("This is a system-generated document. No signature required.", 105, 285, { align: "center" });
-
-            doc.save(`${data.invoiceNo}.pdf`);
+            // --- QR CODE (Dynamic UPI) ---
+            // Only useful for INR, but we generate it anyway
+            const qrDiv = document.createElement("div");
+            new QRCode(qrDiv, { 
+                text: `upi://pay?pa=mishari@upi&pn=MishAriLabs&am=${order.amount}&cu=INR`, 
+                width: 100, height: 100 
+            });
+            
+            // Wait slightly for QR to render, then save
+            setTimeout(() => {
+                const qrCanvas = qrDiv.querySelector('canvas');
+                if(qrCanvas) {
+                    const qrImg = qrCanvas.toDataURL("image/png");
+                    doc.addImage(qrImg, "PNG", 14, y, 25, 25);
+                    doc.setFontSize(8); doc.setTextColor(100);
+                    doc.text("Scan to Pay", 14, y + 28);
+                }
+                
+                doc.save(`Invoice_${order.clientName}_${order._id.slice(-4)}.pdf`);
+            }, 100);
         }
+
+        // Run on load
+        document.addEventListener('DOMContentLoaded', loadOrders);
     </script>
 </body>
 </html>

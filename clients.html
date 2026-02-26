@@ -4,41 +4,17 @@
     <meta charset="utf-8">
     <title>PhytoLabs - Clients</title>
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
     <style>
         :root { --primary: #06A3DA; --dark: #091E3E; }
-        body { background-color: #f8f9fa; font-family: 'Nunito', sans-serif; }
-        
-        .sidebar { min-height: 100vh; background: var(--dark); box-shadow: 2px 0 5px rgba(0,0,0,0.1); }
-        .sidebar .nav-link { color: rgba(255,255,255,0.7); font-family: 'Rubik', sans-serif; padding: 15px 20px; border-left: 4px solid transparent; transition: all 0.3s; }
-        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: #fff; background: rgba(255,255,255,0.05); border-left: 4px solid var(--primary); }
-        .sidebar .nav-link i { width: 25px; text-align: center; }
-
-        .status-Active { background-color: #d1e7dd; color: #0f5132; }
-        .table-card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 0 15px rgba(0,0,0,0.05); border: none; }
-        .table thead th { border-top: none; color: var(--dark); font-weight: 600; }
+        body { background-color: #f8f9fa; font-family: sans-serif; }
+        .sidebar { min-height: 100vh; background: var(--dark); }
+        .sidebar .nav-link { color: rgba(255,255,255,0.7); padding: 15px 20px; }
+        .sidebar .nav-link.active { color: #fff; border-left: 4px solid var(--primary); background: rgba(255,255,255,0.05); }
     </style>
-
-    <script>
-        if (!localStorage.getItem('phyto_token')) window.location.href = 'login.html';
-        function logout() { localStorage.removeItem('phyto_token'); window.location.href = 'login.html'; }
-    </script>
 </head>
-
 <body>
-    <nav class="navbar navbar-expand-lg bg-white navbar-light shadow border-top border-5 border-primary sticky-top p-0">
-        <a href="admin.html" class="navbar-brand d-flex align-items-center px-4 px-lg-5">
-            <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoAdmin</h2>
-        </a>
-        <div class="ms-auto p-4 p-lg-0">
-            <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">Logout <i class="fa fa-sign-out-alt ms-2"></i></button>
-        </div>
-    </nav>
-
     <div class="container-fluid">
         <div class="row">
             <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse show">
@@ -55,42 +31,63 @@
 
             <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
                 <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h2 class="text-dark fw-bold">Client Directory</h2>
-                    <button class="btn btn-primary"><i class="fa fa-user-plus me-2"></i>Add Client</button>
+                    <h2 class="text-dark">Client Directory</h2>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#clientModal"><i class="fa fa-user-plus me-2"></i>Add Client</button>
                 </div>
 
-                <div class="card table-card">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th>Client Name</th>
-                                    <th>Contact Person</th>
-                                    <th>Email</th>
-                                    <th>Region</th>
-                                    <th>Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td class="fw-bold">Global Pharma Inc.</td>
-                                    <td>Dr. R. Mehta</td><td>procure@globalpharma.com</td><td>Mumbai, IN</td>
-                                    <td><span class="badge status-Active rounded-pill">Active</span></td>
-                                    <td><button class="btn btn-sm btn-outline-dark rounded-circle"><i class="fa fa-info"></i></button></td>
-                                </tr>
-                                <tr>
-                                    <td class="fw-bold">Herbal Roots Ltd.</td>
-                                    <td>Sarah Jenkins</td><td>s.jenkins@hroots.co.uk</td><td>London, UK</td>
-                                    <td><span class="badge status-Active rounded-pill">Active</span></td>
-                                    <td><button class="btn btn-sm btn-outline-dark rounded-circle"><i class="fa fa-info"></i></button></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="card p-3 shadow-sm border-0">
+                    <table class="table table-hover">
+                        <thead class="bg-light"><tr><th>Name</th><th>Company</th><th>Email</th><th>Region</th></tr></thead>
+                        <tbody id="clientTableBody"><tr><td colspan="4">Loading...</td></tr></tbody>
+                    </table>
                 </div>
             </main>
         </div>
     </div>
+
+    <div class="modal fade" id="clientModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Add New Client</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <input id="cName" class="form-control mb-2" placeholder="Contact Person Name">
+                    <input id="cCompany" class="form-control mb-2" placeholder="Company Name">
+                    <input id="cEmail" class="form-control mb-2" placeholder="Email Address">
+                    <input id="cRegion" class="form-control mb-2" placeholder="Region (e.g. Europe, USA)">
+                </div>
+                <div class="modal-footer"><button onclick="addClient()" class="btn btn-primary">Save Client</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // UPDATE IP IF NEEDED
+        const API_URL = 'http://127.0.0.1:3000/api/clients';
+
+        async function fetchClients() {
+            try {
+                const res = await fetch(API_URL);
+                const clients = await res.json();
+                const tbody = document.getElementById('clientTableBody');
+                tbody.innerHTML = '';
+                clients.forEach(c => {
+                    tbody.innerHTML += `<tr><td class="fw-bold">${c.name}</td><td>${c.company}</td><td>${c.email}</td><td>${c.region}</td></tr>`;
+                });
+            } catch(e) { console.error(e); }
+        }
+
+        async function addClient() {
+            const data = {
+                name: document.getElementById('cName').value,
+                company: document.getElementById('cCompany').value,
+                email: document.getElementById('cEmail').value,
+                region: document.getElementById('cRegion').value
+            };
+            await fetch(API_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+            location.reload();
+        }
+        fetchClients();
+    </script>
 </body>
 </html>

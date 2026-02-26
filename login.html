@@ -77,7 +77,7 @@
                 if (response.ok) {
                     // SUCCESS: Save Token & Redirect to ADMIN.HTML
                     localStorage.setItem('phyto_token', data.token);
-                    window.location.href = 'admin.html'; // UPDATED THIS LINK
+                    window.location.href = 'admin.html'; 
                 } else {
                     // FAIL
                     errorMsg.innerText = "❌ " + (data.error || "Invalid Credentials");

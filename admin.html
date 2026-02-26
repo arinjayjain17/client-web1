@@ -55,8 +55,13 @@
 
     <nav class="navbar navbar-expand-lg bg-white navbar-light shadow border-top border-5 border-primary sticky-top p-0">
         <a href="admin.html" class="navbar-brand d-flex align-items-center px-4 px-lg-5">
-            <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoLabsAdmin</h2>
+            <h2 class="mb-2 text-primary"><i class="fa fa-user-shield me-3"></i>PhytoAdmin</h2>
         </a>
+        <div class="ms-auto p-4 p-lg-0">
+            <button onclick="userpage()" class="btn btn-primary py-2 px-4 d-none d-lg-block"><a href="index.html">
+                Main Website </a><i class="fa fa-sign-out-alt ms-2"></i>
+            </button>
+        </div>
         <div class="ms-auto p-4 p-lg-0">
             <button onclick="logout()" class="btn btn-primary py-2 px-4 d-none d-lg-block">
                 Logout <i class="fa fa-sign-out-alt ms-2"></i>
@@ -83,9 +88,14 @@
                 
                 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                     <h1 class="h2 text-dark">Dashboard Overview</h1>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="fetchOrders()">
-                        <i class="fa fa-sync-alt me-1"></i> Refresh Data
-                    </button>
+                    <div>
+                        <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#createModal">
+                            <i class="fa fa-plus me-2"></i>New Order
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="fetchOrders()">
+                            <i class="fa fa-sync-alt me-1"></i> Refresh
+                        </button>
+                    </div>
                 </div>
 
                 <div class="row g-4 mb-4">
@@ -148,14 +158,12 @@
                     <div class="col-lg-8">
                         <div class="chart-container h-100">
                             <h5 class="mb-4 text-dark">Revenue History (Current Year)</h5>
-                            
                             <canvas id="exportChart"></canvas>
                         </div>
                     </div>
                     <div class="col-lg-4">
                         <div class="chart-container h-100">
                             <h5 class="mb-4 text-dark">Order Status Mix</h5>
-                            
                             <canvas id="productChart"></canvas>
                         </div>
                     </div>
@@ -171,7 +179,7 @@
                             <tr>
                                 <th>Order ID</th>
                                 <th>Client Name</th>
-                                <th>Destination</th>
+                                <th>Product</th>
                                 <th>Amount</th>
                                 <th>Status</th>
                             </tr>
@@ -186,69 +194,161 @@
         </div>
     </div>
 
+    <div class="modal fade" id="createModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create New Order</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createOrderForm">
+                        <div class="mb-2">
+                            <label class="small text-muted">Select Client</label>
+                            <select id="newClientSelect" class="form-select" required>
+                                <option selected disabled>Loading Clients...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <label class="small text-muted">Commodity</label>
+                            <select id="newProduct" class="form-select">
+                                <option>Aloe Vera</option>
+                                <option>Turmeric</option>
+                                <option>Ashwagandha</option>
+                                <option>Essential Oils</option>
+                                <option>Herbal Extracts</option>
+                            </select>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-6 mb-2">
+                                <label class="small text-muted">Value</label>
+                                <input type="number" id="newAmount" class="form-control" placeholder="0.00">
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label class="small text-muted">Currency</label>
+                                <select id="newCurrency" class="form-select">
+                                    <option value="USD">USD ($)</option>
+                                    <option value="INR">INR (₹)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                    <option value="JPY">JPY (¥)</option>
+                                    <option value="AUD">AUD (A$)</option>
+                                    <option value="CAD">CAD (C$)</option>
+                                    <option value="AED">AED (د.إ)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-2">
+                            <label class="small text-muted">Destination</label>
+                            <input type="text" id="newDest" class="form-control">
+                        </div>
+                        <div class="mb-2">
+                             <label class="small text-muted">Status</label>
+                             <select id="newStatus" class="form-select">
+                                 <option>Pending</option>
+                                 <option>Shipped</option>
+                                 <option>Delivered</option>
+                             </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button onclick="createOrder()" class="btn btn-primary">Create Order</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
-        // Global variables to hold chart instances so we can destroy/update them
+        // CONFIGURATION (Change IP here if needed)
+        // const BASE_URL = 'http://192.168.1.4:3000'; 
+        const BASE_URL = 'http://127.0.0.1:3000';
+        
+        const ORDER_API = `${BASE_URL}/api/orders`;
+        const CLIENT_API = `${BASE_URL}/api/clients`;
+
+        // Symbol Mapping
+        const CURRENCY_SYMBOLS = {
+            'USD': '$', 'INR': '₹', 'EUR': '€', 'GBP': '£', 
+            'JPY': '¥', 'AUD': 'A$', 'CAD': 'C$', 'AED': 'AED '
+        };
+
         let revenueChartInstance = null;
         let statusChartInstance = null;
 
+        // --- 1. LOAD CLIENTS FOR DROPDOWN ---
+        async function loadClientsForDropdown() {
+            try {
+                const res = await fetch(CLIENT_API);
+                const clients = await res.json();
+                const select = document.getElementById('newClientSelect');
+                select.innerHTML = '<option selected disabled>Select a Client...</option>';
+                
+                clients.forEach(c => {
+                    select.innerHTML += `<option value="${c.company}">${c.company} (${c.name})</option>`;
+                });
+            } catch (e) { 
+                console.error("Client Load Error", e);
+                document.getElementById('newClientSelect').innerHTML = '<option>Error Loading Clients</option>';
+            }
+        }
+
+        // --- 2. CREATE ORDER ---
+        async function createOrder() {
+            const body = {
+                clientName: document.getElementById('newClientSelect').value,
+                product: document.getElementById('newProduct').value,
+                amount: document.getElementById('newAmount').value,
+                currency: document.getElementById('newCurrency').value,
+                destination: document.getElementById('newDest').value,
+                status: document.getElementById('newStatus').value
+            };
+            
+            try {
+                await fetch(ORDER_API, { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify(body)
+                });
+                // Close modal and refresh
+                bootstrap.Modal.getInstance(document.getElementById('createModal')).hide();
+                fetchOrders(); 
+            } catch(e) { alert("Error creating order"); }
+        }
+
+        // --- 3. FETCH AND DISPLAY ORDERS ---
         async function fetchOrders() {
             try {
-                const response = await fetch('http://127.0.0.1:3000/api/orders');
+                const response = await fetch(ORDER_API);
                 const orders = await response.json();
                 
-                // --- 1. UPDATE KPI CARDS (GENUINE DATA) ---
-                
-                // Total Orders
+                // Update KPI Cards
                 document.getElementById('totalOrdersCount').innerText = orders.length;
-                
-                // Pending Count
-                const pending = orders.filter(o => o.status === 'Pending').length;
-                document.getElementById('pendingCount').innerText = pending;
-
-                // Total Revenue
+                document.getElementById('pendingCount').innerText = orders.filter(o => o.status === 'Pending').length;
                 const revenue = orders.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
-                document.getElementById('totalRevenue').innerText = '$' + revenue.toLocaleString();
+                document.getElementById('totalRevenue').innerText = '$' + revenue.toLocaleString(); // Keeping global total in $ for simplicity
+                document.getElementById('activeCountries').innerText = new Set(orders.map(o => o.destination.trim().toUpperCase())).size;
 
-                // Active Countries (Count Unique Destinations)
-                // Use a Set to store unique values, then get size
-                const uniqueDestinations = new Set(orders.map(o => o.destination.trim().toUpperCase()));
-                document.getElementById('activeCountries').innerText = uniqueDestinations.size;
-
-
-                // --- 2. PREPARE DATA FOR CHARTS ---
-
-                // Data for Chart 1: Revenue by Month (Jan-Dec)
-                const monthlyRevenue = new Array(12).fill(0); // [0, 0, 0, ... 12 times]
-                orders.forEach(order => {
-                    if (order.date) {
-                        const d = new Date(order.date);
-                        const monthIndex = d.getMonth(); // 0 = Jan, 11 = Dec
-                        monthlyRevenue[monthIndex] += Number(order.amount);
-                    }
-                });
-
-                // Data for Chart 2: Status Counts
+                // Charts Logic
+                const monthlyRevenue = new Array(12).fill(0);
                 let statusCounts = { Pending: 0, Shipped: 0, Delivered: 0 };
+
                 orders.forEach(order => {
-                    const status = order.status || 'Pending';
-                    if (statusCounts[status] !== undefined) {
-                        statusCounts[status]++;
-                    } else {
-                        statusCounts[status] = 1;
-                    }
+                    if (order.date) monthlyRevenue[new Date(order.date).getMonth()] += Number(order.amount);
+                    const st = order.status || 'Pending';
+                    statusCounts[st] = (statusCounts[st] || 0) + 1;
                 });
 
-
-                // --- 3. RENDER CHARTS ---
                 renderCharts(monthlyRevenue, statusCounts);
 
-
-                // --- 4. UPDATE TABLE ---
+                // Update Table
                 const tableBody = document.getElementById('orderTableBody');
                 tableBody.innerHTML = ''; 
-
                 if (orders.length === 0) {
                     tableBody.innerHTML = '<tr><td colspan="5" class="text-center">No orders found.</td></tr>';
                     return;
@@ -260,13 +360,15 @@
                 recentOrders.forEach(order => {
                     const status = order.status || 'Pending';
                     const badgeClass = `bg-${status}`;
+                    const curCode = order.currency || 'USD';
+                    const symbol = CURRENCY_SYMBOLS[curCode] || '$';
 
                     const row = `
                         <tr>
                             <td class="fw-bold">#${order._id.slice(-6).toUpperCase()}</td>
                             <td>${order.clientName}</td>
-                            <td>${order.destination}</td>
-                            <td>$${Number(order.amount).toLocaleString()}</td>
+                            <td>${order.product || '-'}</td>
+                            <td>${symbol}${Number(order.amount).toLocaleString()}</td>
                             <td><span class="badge ${badgeClass} rounded-pill">${status}</span></td>
                         </tr>
                     `;
@@ -275,24 +377,21 @@
 
             } catch (error) {
                 console.error("Fetch error:", error);
-                document.getElementById('orderTableBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Server Offline (Check node server.js)</td></tr>';
             }
         }
 
         function renderCharts(monthlyRevenue, statusCounts) {
-            // Destroy old charts if they exist (to prevent overlay issues)
             if (revenueChartInstance) revenueChartInstance.destroy();
             if (statusChartInstance) statusChartInstance.destroy();
 
-            // CHART 1: Monthly Revenue (Line Chart)
             const ctx1 = document.getElementById('exportChart').getContext('2d');
             revenueChartInstance = new Chart(ctx1, {
                 type: 'line',
                 data: {
                     labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                     datasets: [{
-                        label: 'Revenue ($)',
-                        data: monthlyRevenue, // DYNAMIC DATA
+                        label: 'Revenue',
+                        data: monthlyRevenue,
                         borderColor: '#06A3DA',
                         backgroundColor: 'rgba(6, 163, 218, 0.1)',
                         fill: true,
@@ -301,16 +400,14 @@
                 }
             });
 
-            // CHART 2: Status Mix (Doughnut)
-            // We use this because we don't have "Product Type" in the database yet
             const ctx2 = document.getElementById('productChart').getContext('2d');
             statusChartInstance = new Chart(ctx2, {
                 type: 'doughnut',
                 data: {
                     labels: ['Pending', 'Shipped', 'Delivered'],
                     datasets: [{
-                        data: [statusCounts.Pending, statusCounts.Shipped, statusCounts.Delivered], // DYNAMIC DATA
-                        backgroundColor: ['#fff3cd', '#cff4fc', '#d1e7dd'], // Matching Badge Colors
+                        data: [statusCounts.Pending, statusCounts.Shipped, statusCounts.Delivered],
+                        backgroundColor: ['#fff3cd', '#cff4fc', '#d1e7dd'],
                         borderColor: ['#856404', '#055160', '#0f5132'],
                         borderWidth: 1
                     }]
@@ -319,7 +416,10 @@
         }
 
         // Run on load
-        document.addEventListener('DOMContentLoaded', fetchOrders);
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchOrders();
+            loadClientsForDropdown();
+        });
     </script>
 </body>
 </html>
